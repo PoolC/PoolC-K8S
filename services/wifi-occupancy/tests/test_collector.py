@@ -3,7 +3,6 @@ import json
 import threading
 import time
 import unittest
-from unittest.mock import MagicMock
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError
@@ -51,34 +50,6 @@ class RouterStub(BaseHTTPRequestHandler):
 
 
 class CollectorTests(unittest.TestCase):
-    def test_publisher_sends_only_aggregate_and_reads_rotated_key(self):
-        publisher = c.Publisher("https://api.poolc.org/kubernetes/occupancy", "/unused")
-        publisher.key_file = MagicMock()
-        publisher.key_file.read_text.side_effect = ["first-key\n", "rotated-key"]
-        publisher.opener = MagicMock()
-        publisher.opener.open.return_value.__enter__.return_value.status = 204
-        sample = {"status": "ok", "observedAt": "2026-12-18T06:00:00+00:00",
-                  "countedDevices": 0, "bands": {}, "error": "private-error"}
-        publisher.publish(sample)
-        publisher.publish(sample)
-        calls = publisher.opener.open.call_args_list
-        self.assertEqual(calls[0].args[0].get_header("X-api-key"), "first-key")
-        self.assertEqual(calls[1].args[0].get_header("X-api-key"), "rotated-key")
-        self.assertEqual(json.loads(calls[0].args[0].data), {
-            "status": "ok", "observedAt": sample["observedAt"], "countedDevices": 0})
-
-    def test_publisher_rejects_insecure_endpoints_and_redacts_failures(self):
-        for endpoint in ("http://api.poolc.org/", "https://user:secret@api.poolc.org/"):
-            with self.subTest(endpoint=endpoint), self.assertRaises(ValueError):
-                c.Publisher(endpoint, "/unused")
-        publisher = c.Publisher("https://api.poolc.org/kubernetes/occupancy", "/unused")
-        publisher.key_file = MagicMock()
-        publisher.key_file.read_text.return_value = "secret"
-        publisher.opener = MagicMock()
-        publisher.opener.open.side_effect = c.URLError("private-error-secret")
-        with self.assertRaisesRegex(c.CollectionError, "^publish_unreachable$"):
-            publisher.publish({"status": "unknown", "observedAt": None, "countedDevices": None})
-
     def test_station_dedup_and_normalization(self):
         self.assertEqual(c.parse_stations(station_page([
             "aa-bb-cc-dd-ee-ff", "AA:BB:CC:DD:EE:FF"])), {"AA:BB:CC:DD:EE:FF"})

@@ -175,35 +175,6 @@ class State:
             return result
 
 
-class Publisher:
-    """Send only the current aggregate; never follow a redirect with the API key."""
-
-    def __init__(self, endpoint, key_file):
-        parsed = urlsplit(endpoint)
-        if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
-            raise ValueError("PUBLISH_URL must use HTTPS without credentials")
-        self.endpoint = endpoint
-        self.key_file = Path(key_file)
-        self.opener = build_opener(NoRedirect())
-
-    def publish(self, sample):
-        payload = {key: sample[key] for key in ("status", "observedAt", "countedDevices")}
-        try:
-            api_key = self.key_file.read_text().strip()
-            if not api_key:
-                raise ValueError("empty key")
-            request = Request(self.endpoint, data=json.dumps(payload).encode(), method="POST",
-                              headers={"Content-Type": "application/json", "X-API-KEY": api_key})
-            with self.opener.open(request, timeout=10) as response:
-                if response.status != 204:
-                    raise CollectionError("publish_unexpected_status")
-        except HTTPError as exc:
-            exc.close()
-            raise CollectionError("publish_http_error") from None
-        except (OSError, URLError, ValueError):
-            raise CollectionError("publish_unreachable") from None
-
-
 def handler_for(state):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_args):
@@ -261,8 +232,6 @@ def main():
             raise SystemExit(1)
         return
     state = State(max_age=interval * 3)
-    publisher = (Publisher(os.environ["PUBLISH_URL"], os.environ["PUBLISH_API_KEY_FILE"])
-                 if os.environ.get("PUBLISH_URL") else None)
 
     def poll():
         while True:
@@ -274,11 +243,6 @@ def main():
             except CollectionError as exc:
                 state.update(error=str(exc))
                 logging.warning("collection_failed reason=%s", exc)
-            if publisher:
-                try:
-                    publisher.publish(state.snapshot())
-                except CollectionError as exc:
-                    logging.warning("publication_failed reason=%s", exc)
             time.sleep(interval)
 
     threading.Thread(target=poll, daemon=True).start()
