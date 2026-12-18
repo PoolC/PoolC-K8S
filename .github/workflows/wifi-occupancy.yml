@@ -1,0 +1,31 @@
+name: Wi-Fi Occupancy
+
+on:
+  pull_request:
+    paths:
+      - services/wifi-occupancy/**
+      - bootstrap/manifests/first-party/wifi-occupancy/**
+      - .github/workflows/wifi-occupancy.yml
+  push:
+    branches: [main]
+    paths:
+      - services/wifi-occupancy/**
+      - bootstrap/manifests/first-party/wifi-occupancy/**
+      - .github/workflows/wifi-occupancy.yml
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: azure/setup-kubectl@v4
+        with:
+          version: v1.33.1
+      - run: python3 -B -m unittest discover -s services/wifi-occupancy/tests -v
+      - run: kubectl kustomize services/wifi-occupancy/manifests > /dev/null

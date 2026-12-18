@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: wifi-occupancy
+  labels:
+    app.kubernetes.io/name: wifi-occupancy
+spec:
+  selector:
+    app.kubernetes.io/name: wifi-occupancy
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+  # Preserve the unknown/503 response and failure metrics during router outages.
+  publishNotReadyAddresses: true
