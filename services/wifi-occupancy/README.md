@@ -65,7 +65,30 @@ http://wifi-occupancy.poolc-system.svc.cluster.local:8080/occupancy
 두 대역의 MAC 중복을 제거한다. 기기 이름, IP, MAC은 응답이나 로그에 남기지 않는다.
 상시 연결 기기는 `EXCLUDED_MACS`에 쉼표로 구분해 제외할 수 있다. 현재는 제외 설정이 없다.
 기기 수는 사람 수가 아니며, 실제 인원과 비교해 혼잡도 임계값을 별도로 정해야 한다.
-이 변경은 자동 수집과 내부 API까지 제공하며 홈페이지 UI와 운영 백엔드 연동은 포함하지 않는다.
+홈페이지 메인 배너 아래의 ‘동아리방 현황’은 연결 기기 수와 갱신 시각을 표시한다.
+여유/혼잡 단계는 실제 인원과 비교해 기준을 정하기 전까지 표시하지 않는다.
+
+## 홈페이지 연결
+
+PKS의 외부 인바운드 접속에 의존하지 않도록 수집기가 매 수집 후 운영 API의
+`POST https://api.poolc.org/kubernetes/occupancy`로 집계값만 전송한다.
+전송 필드는 `status`, `observedAt`, `countedDevices`뿐이다. 내부 오류와 기기 식별자는 보내지 않는다.
+HTTP 리다이렉트는 따라가지 않고, 전송 실패는 다음 수집 때 재시도한다.
+전송 실패가 내부 수집과 Prometheus 지표를 초기화하지 않는다.
+
+인증은 기존 서버 간 `KUBERNETES_API_KEY`를 사용하며, 운영 SSM 파라미터에서 가져온 키를
+현재 PKS 인증서로 별도의 `wifi-occupancy-publisher` SealedSecret에 봉인했다.
+다른 서비스의 Secret 배포 여부에 의존하지 않는다. 키 교체 시 이 SealedSecret도 갱신한다.
+키는 마운트 파일에서 매 전송마다 읽으며 브라우저에 전달하지 않는다.
+
+홈페이지는 기존 운영 API의 `GET /poolc/occupancy`를 60초마다 조회한다.
+운영 백엔드의 단일 인스턴스 메모리에 마지막 집계만 저장하며 DB 변경은 없다.
+수집 실패는 즉시 `unknown`, 전송 중단 또는 관측 시각이 3분을 넘으면 `unknown`과
+`countedDevices: null`을 반환한다. 백엔드 재시작 후에도 다음 보고까지 `unknown`이다.
+다중 백엔드 인스턴스로 확장할 때는 이 상태를 공용 저장소로 옮겨야 한다.
+
+배포 순서는 **PoolC-BE API → PoolC-K8S 수집기 → PoolC-FE 화면**이다.
+홈페이지에서 정상 수치를 확인하기 전에 운영 API에서 실제 보고 도착 여부를 확인한다.
 
 한 대역이라도 실패하거나 마지막 성공이 3분을 초과하면 HTTP 503과 `status: unknown`,
 `connectedDevices: null`을 반환한다. `observedAt`은 마지막 성공 시각이며 현재 값이 아니다.
