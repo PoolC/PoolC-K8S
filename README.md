@@ -19,7 +19,7 @@ PoolC Kubernetes Service의 GitOps 인프라 구성
 
 | GitOps | Platform | Services |
 | :---: | :---: | :---: |
-| Argo CD bootstrap · application manifests | cluster-wide services · configuration | credentials updater |
+| Argo CD bootstrap · application manifests | cluster-wide services · configuration | credentials updater · Wi-Fi occupancy |
 
 ## Layout
 
@@ -29,6 +29,8 @@ PoolC Kubernetes Service의 GitOps 인프라 구성
 - `automation/` — operational automation
 - `infrastructure/terraform/` — DNS and infrastructure code
 - `docs/` — operation guides
+
+동아리방 Wi-Fi 연결 수 수집과 내부 API는 [Wi-Fi occupancy](services/wifi-occupancy/README.md)를 참고하세요.
 
 ## Bootstrap
 
