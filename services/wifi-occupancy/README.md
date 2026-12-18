@@ -65,30 +65,33 @@ http://wifi-occupancy.poolc-system.svc.cluster.local:8080/occupancy
 두 대역의 MAC 중복을 제거한다. 기기 이름, IP, MAC은 응답이나 로그에 남기지 않는다.
 상시 연결 기기는 `EXCLUDED_MACS`에 쉼표로 구분해 제외할 수 있다. 현재는 제외 설정이 없다.
 기기 수는 사람 수가 아니며, 실제 인원과 비교해 혼잡도 임계값을 별도로 정해야 한다.
-홈페이지 메인 배너 아래의 ‘동아리방 현황’은 연결 기기 수와 갱신 시각을 표시한다.
+개발 중인 홈페이지 메인 배너 아래의 ‘동아리방 현황’은 연결 기기 수와 갱신 시각을 표시한다.
 여유/혼잡 단계는 실제 인원과 비교해 기준을 정하기 전까지 표시하지 않는다.
 
-## 홈페이지 연결
+## 홈페이지 연결 (dev 브랜치에서만 개발)
 
-PKS의 외부 인바운드 접속에 의존하지 않도록 수집기가 매 수집 후 운영 API의
-`POST https://api.poolc.org/kubernetes/occupancy`로 집계값만 전송한다.
+홈페이지 연동은 dev 브랜치에만 보관하며 운영 배포는 되돌렸다.
+현재 매니페스트에는 `PUBLISH_URL`, 전송 키 마운트, 운영 전송 키 SealedSecret이 없으므로
+수집기는 내부 API와 Prometheus만 제공한다. dev 브랜치도 Argo CD에 연결하지 않았다.
+
+개발 환경에서 전송 기능을 검증할 때는 별도로 `PUBLISH_URL`과 `PUBLISH_API_KEY_FILE`을
+지정한다. 대상은 개발 API의 `POST /kubernetes/occupancy`여야 하며 운영 API를 사용하지 않는다.
 전송 필드는 `status`, `observedAt`, `countedDevices`뿐이다. 내부 오류와 기기 식별자는 보내지 않는다.
 HTTP 리다이렉트는 따라가지 않고, 전송 실패는 다음 수집 때 재시도한다.
 전송 실패가 내부 수집과 Prometheus 지표를 초기화하지 않는다.
 
-인증은 기존 서버 간 `KUBERNETES_API_KEY`를 사용하며, 운영 SSM 파라미터에서 가져온 키를
-현재 PKS 인증서로 별도의 `wifi-occupancy-publisher` SealedSecret에 봉인했다.
-다른 서비스의 Secret 배포 여부에 의존하지 않는다. 키 교체 시 이 SealedSecret도 갱신한다.
+인증은 개발 백엔드의 `KUBERNETES_API_KEY`와 일치하는 개발 전용 키를 사용해야 한다.
+개발 환경의 키와 전송 설정은 아직 구성하지 않았다. 운영 SSM 키를 가져와 사용하지 않는다.
 키는 마운트 파일에서 매 전송마다 읽으며 브라우저에 전달하지 않는다.
 
-홈페이지는 기존 운영 API의 `GET /poolc/occupancy`를 60초마다 조회한다.
-운영 백엔드의 단일 인스턴스 메모리에 마지막 집계만 저장하며 DB 변경은 없다.
+개발 중인 홈페이지는 설정된 개발 API의 `GET /poolc/occupancy`를 60초마다 조회한다.
+백엔드의 단일 인스턴스 메모리에 마지막 집계만 저장하며 DB 변경은 없다.
 수집 실패는 즉시 `unknown`, 전송 중단 또는 관측 시각이 3분을 넘으면 `unknown`과
 `countedDevices: null`을 반환한다. 백엔드 재시작 후에도 다음 보고까지 `unknown`이다.
 다중 백엔드 인스턴스로 확장할 때는 이 상태를 공용 저장소로 옮겨야 한다.
 
-배포 순서는 **PoolC-BE API → PoolC-K8S 수집기 → PoolC-FE 화면**이다.
-홈페이지에서 정상 수치를 확인하기 전에 운영 API에서 실제 보고 도착 여부를 확인한다.
+개발·검증 작업은 각 저장소의 dev 브랜치에서만 수행한다.
+master/main 병합, 운영 배포, Argo CD 소스 변경은 별도 명시적 요청 없이 진행하지 않는다.
 
 한 대역이라도 실패하거나 마지막 성공이 3분을 초과하면 HTTP 503과 `status: unknown`,
 `connectedDevices: null`을 반환한다. `observedAt`은 마지막 성공 시각이며 현재 값이 아니다.
