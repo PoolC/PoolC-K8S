@@ -41,6 +41,10 @@ spec:
               value: /run/router/password
             - name: POLL_INTERVAL_SECONDS
               value: "60"
+            - name: PUBLISH_URL
+              value: https://api.poolc.org/kubernetes/occupancy
+            - name: PUBLISH_API_KEY_FILE
+              value: /run/publisher/API_KEY
             - name: EXCLUDED_MACS
               value: ""
           volumeMounts:
@@ -49,6 +53,9 @@ spec:
               readOnly: true
             - name: router
               mountPath: /run/router
+              readOnly: true
+            - name: publisher
+              mountPath: /run/publisher
               readOnly: true
           resources:
             requests:
@@ -81,3 +88,10 @@ spec:
           secret:
             secretName: wifi-occupancy-router
             defaultMode: 0440
+        - name: publisher
+          secret:
+            secretName: wifi-occupancy-publisher
+            defaultMode: 0440
+            items:
+              - key: API_KEY
+                path: API_KEY
